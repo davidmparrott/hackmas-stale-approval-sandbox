@@ -1,0 +1,25 @@
+# Stand-in for an AI PR reviewer: approves commits tagged [small], otherwise defers to a human.
+name: ai-review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulated AI review of the head commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          msg=$(gh api "repos/$REPO/commits/$HEAD_SHA" -q .commit.message)
+          if printf '%s' "$msg" | grep -q '\[small\]'; then
+            gh pr review "$PR" -R "$REPO" --approve -b "APPROVE ($HEAD_SHA): small, low-risk change."
+          else
+            gh pr review "$PR" -R "$REPO" --comment -b "DEFER ($HEAD_SHA): a human review is needed for this change."
+          fi
